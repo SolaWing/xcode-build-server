@@ -27,8 +27,10 @@ def usage(name, msg=None):
 
             Other Options:
 
-            --skip-validate-bin: if skip validate bin for background log parser.
             --build_root: specify build root directly
+            --skip-validate-bin: if skip validate bin for background log parser.
+            --cache_path: specify the cache root directory directly. can be used
+                          alone to only update cache_path in buildServer.json.
             """
         )
     )
@@ -48,6 +50,7 @@ def main(argv=sys.argv):
     project = None
     skip_validate_bin = None
     build_root = None
+    cache_path = None
     while (arg := next(it, None)) is not None:
         if arg == "-workspace" or arg == "--workspace":
             workspace = next(it, None)
@@ -57,6 +60,8 @@ def main(argv=sys.argv):
             project = next(it, None)
         elif arg == "--build_root":
             build_root = next(it, None)
+        elif arg == "--cache_path" or arg == "--cache-path":
+            cache_path = next(it, None)
         elif arg == "--skip-validate-bin":
             skip_validate_bin = True
         elif "-h" == arg or "--help" == arg or "-help" == arg:
@@ -73,8 +78,26 @@ def main(argv=sys.argv):
         config.scheme = scheme
         config.kind = "xcode"
         config.skip_validate_bin = skip_validate_bin
+        if cache_path is not None:
+            config.cache_path = cache_path
         config.save()
-        print("updated buildServer.json")
+        print("generated buildServer.json")
+
+    if cache_path is not None:
+        cache_path = os.path.abspath(os.path.expanduser(cache_path))
+
+    if (
+        cache_path is not None
+        and workspace is None
+        and project is None
+        and build_root is None
+        and scheme is None
+    ):
+        config = ServerConfig.shared()
+        config.cache_path = cache_path
+        config.save()
+        print("updated cache_path in buildServer.json")
+        return
 
     if build_root:
         build_root = os.path.abspath(os.path.expanduser(build_root))

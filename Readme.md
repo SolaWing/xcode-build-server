@@ -95,6 +95,21 @@ after this, the compile info should auto generate when xcode builds and no need 
 [sourcekit-lsp](https://github.com/apple/sourcekit-lsp#indexing-while-building) uses indexing while building.
 If you find that find definitions or references are not working correctly, just build it to update index
 
+## Custom Cache Path
+
+By default, xcode-build-server stores per-project caches under `~/Library/Caches/xcode-build-server`. The cache root can be changed, in order of priority:
+
+1. `XBS_CACHE_PATH` environment variable
+2. `cache_path` key in `buildServer.json`, set with `xcode-build-server config --cache_path <dir>`
+3. `XDG_CACHE_HOME` environment variable (uses `$XDG_CACHE_HOME/xcode-build-server`)
+4. `~/Library/Caches/xcode-build-server`
+
+`--cache_path` can also be used on its own to only update the cache path without re-binding the workspace/scheme:
+
+```bash
+xcode-build-server config --cache_path ~/my-cache
+```
+
 # More
 
 Current implementation is basicly working, but may have some rough edges. Please report issue if you have any problem. If you want to help, you can check the open issue list. PR's are always welcome.

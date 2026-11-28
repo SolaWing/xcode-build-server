@@ -16,7 +16,7 @@ from compile_database import (
     filekey,
     newfileForCompileFile,
 )
-from config import ServerConfig, env
+from config import ServerConfig, env, resolve_cache_root
 from misc import force_remove, get_mtime, VERSION, version_compare
 
 logger = logging.getLogger(__name__)
@@ -52,10 +52,17 @@ def uptodate(target: str, srcs: list[str]):
 
 
 class State(object):
-    def __init__(self, root_path: str, cache_path, new_version):
+    def __init__(
+        self,
+        root_path: str,
+        cache_path,
+        new_version,
+        config: Optional[ServerConfig] = None,
+    ):
         """
         pass in path should be absolute and normalized
         :param new_version: if LSP is new version and support target prepare
+        :param config: reuse an already loaded config. loaded from root_path when omitted
         """
         self.root_path = root_path
         self.cache_path = cache_path
@@ -63,8 +70,10 @@ class State(object):
         os.makedirs(cache_path, exist_ok=True)
 
         # buildServer.json used as config dict
-        config_path = os.path.join(root_path, "buildServer.json")
-        self.config = ServerConfig(config_path)
+        if config is None:
+            config_path = os.path.join(root_path, "buildServer.json")
+            config = ServerConfig(config_path)
+        self.config = config
 
         # opened files need to be notified when flags changed
         self.observed_uri = set()
@@ -387,14 +396,19 @@ def server_api():
     def build_initialize(message):
         rootUri = message["params"]["rootUri"]
         root_path = os.path.abspath(os.path.expanduser(uri2filepath(rootUri)))
+        # load once and reuse for both cache path resolution and State
+        config = ServerConfig(os.path.join(root_path, "buildServer.json"))
         cache_path = os.path.join(
-            os.path.expanduser("~/Library/Caches/xcode-build-server"),
+            resolve_cache_root(root_path, config),
             root_path.replace("/", "-"),
         )
         bspVersion = message["params"]["bspVersion"]
 
         state = State(
-            root_path, cache_path, new_version=version_compare("2.2.0", bspVersion) <= 0
+            root_path,
+            cache_path,
+            new_version=version_compare("2.2.0", bspVersion) <= 0,
+            config=config,
         )
         global shared_state
         if shared_state:
